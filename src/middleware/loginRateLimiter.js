@@ -1,4 +1,3 @@
-
 const loginAttempts = new Map();
 
 const MAX_FAILED_ATTEMPTS = 6;
@@ -48,7 +47,7 @@ const recordFailedLogin = (req) => {
 
     record.count++;
 
-    // Start the 5-minute lockout after the third failure
+    // Start the 1-minute lockout after the sixth failed attempt
     if (record.count >= MAX_FAILED_ATTEMPTS) {
         record.blockedUntil = Date.now() + LOCKOUT_MS;
     }
