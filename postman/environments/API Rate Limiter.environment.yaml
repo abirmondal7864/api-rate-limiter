@@ -1,0 +1,10 @@
+name: API Rate Limiter
+values:
+  - key: abir_token
+    secret: true
+  - key: rahul_token
+    secret: true
+  - key: priya_token
+    secret: true
+  - key: admin_token
+    secret: true

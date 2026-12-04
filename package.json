@@ -1,0 +1,25 @@
+{
+  "name": "api-rate-limiter",
+  "version": "1.0.0",
+  "description": "Express API with IP-based and authenticated user-based rate limiting",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "keywords": [
+    "express",
+    "rate-limiter",
+    "jwt",
+    "mongodb",
+    "api"
+  ],
+  "license": "ISC",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.9.5"
+  }
+}

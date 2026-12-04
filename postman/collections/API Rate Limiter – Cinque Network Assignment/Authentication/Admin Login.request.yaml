@@ -1,0 +1,30 @@
+$kind: http-request
+description: ""
+url: http://localhost:5000/api/auth/login
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \  \"email\": \"admin@example.com\",\r
+
+    \  \"password\": \"Admin@12345\"\r
+
+    }"
+auth:
+  type: bearer
+scripts:
+  - type: afterResponse
+    code: "const response = pm.response.json();\r
+
+      \r
+
+      if (pm.response.code === 200 && response.token) {\r
+
+      \    pm.environment.set(\"admin_token\", response.token);\r
+
+      \    console.log(\"Admin JWT saved successfully\");\r
+
+      }"
+    language: text/javascript
+order: 4000

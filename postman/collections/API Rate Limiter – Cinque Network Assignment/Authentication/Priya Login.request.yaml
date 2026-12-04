@@ -1,0 +1,28 @@
+$kind: http-request
+description: ""
+url: http://localhost:5000/api/auth/login
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \  \"email\": \"priya@example.com\",\r
+
+    \  \"password\": \"Priya@12345\"\r
+
+    }"
+scripts:
+  - type: afterResponse
+    code: "const response = pm.response.json();\r
+
+      \r
+
+      if (pm.response.code === 200 && response.token) {\r
+
+      \    pm.environment.set(\"priya_token\", response.token);\r
+
+      \    console.log(\"Priya JWT saved successfully\");\r
+
+      }"
+    language: text/javascript
+order: 3000
