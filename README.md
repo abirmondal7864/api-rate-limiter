@@ -58,8 +58,6 @@ The counters use the **Fixed Window** algorithm. Each window lasts one minute.
 
 Admin accounts skip the user-level limit, but requests from their IP are still counted by the global IP limiter.
 
-**Note:** The Premium limit is currently set to 10 for the demo. The original requirement is 20 requests per minute, so change `Premium: 10` to `Premium: 20` in `src/middleware/userRateLimiter.js` if you are submitting against that requirement.
-
 ### How the fixed window works
 
 The first request starts the window and sets the counter to one. Each allowed request increases the counter. Once the limit is reached, further requests receive a 429 response. After one minute, the counter starts again.
