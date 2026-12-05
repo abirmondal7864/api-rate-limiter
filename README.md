@@ -1,80 +1,70 @@
 # API Rate Limiter
 
-A role-aware API protection service built with **Node.js, Express, MongoDB, Mongoose, and JWT**. It combines IP-based throttling, authenticated-user quotas, and failed-login protection using custom middleware and in-memory JavaScript `Map` counters.
+A small backend project built with Node.js and Express to explore how rate limiting works in an API.
 
-## Features
+The app limits requests in three ways:
+- By IP address, across the whole API.
+- By logged-in user, based on their role.
+- By failed login attempts, to slow down repeated password guesses.
 
-- **IP-based rate limiting:** applies to all incoming requests, including health checks, authentication, and protected APIs.
-- **Role-based rate limiting:** maintains independent request counters for each authenticated user.
-- **Login brute-force protection:** tracks failed attempts by IP address and normalized email, then temporarily blocks further attempts.
-- **JWT authentication:** protects private endpoints and loads the user's current role from MongoDB.
-- **Password hashing:** hashes passwords with bcrypt before storing them.
-- **Consistent API errors:** returns `429 Too Many Requests` when a configured limit is exceeded.
+MongoDB stores user accounts. JavaScript `Map` objects keep the rate-limit counters in memory.
 
-## Tech Stack
+## What I built
 
-| Area | Technology |
-|---|---|
-| Runtime | Node.js |
-| API framework | Express.js |
-| Database / ODM | MongoDB / Mongoose |
-| Authentication | JSON Web Token (JWT) |
-| Password hashing | bcryptjs |
-| Rate-limit counters | JavaScript Map |
-| API testing | Postman |
+- IP-based rate limiting using a fixed one-minute window.
+- Separate request limits for Normal, Premium and Admin users.
+- JWT-based authentication for protected routes.
+- Password hashing with bcrypt.
+- A temporary lockout after repeated failed login attempts.
+- HTTP `429 Too Many Requests` responses when a limit is reached.
 
-## How It Works
+## Request flow
 
-Every request first passes through the global IP limiter. Protected API requests then pass through JWT authentication and the user-level limiter.
+All requests pass through the IP limiter. Requests to protected API routes also need a valid JWT before reaching the user limiter.
 
 ```text
-                    INCOMING REQUEST
-                           |
-                    Express JSON Parser
-                           |
-                    IP RATE LIMITER
-                           |
-              +------------+------------+
-              |            |            |
-           /health      /api/auth    /api/v1
-                           |            |
-                   Login Protection   JWT Auth
-                           |            |
-                     Login / Auth   User Rate Limiter
-                                        |
-                              +---------+---------+
-                              |         |         |
-                            Normal   Premium     Admin
-                              |         |         |
-                           5/min     10/min    Unlimited*
+Request
+   |
+Express
+   |
+IP rate limiter
+   |
+   +---- /health
+   |
+   +---- /api/auth
+   |        |
+   |     Login protection
+   |
+   +---- /api/v1
+            |
+        JWT authentication
+            |
+        User rate limiter
+            |
+     Normal / Premium / Admin
 ```
 
-`* Admin bypasses only the user-based quota. The global IP limiter still applies.`
+## Current limits
 
-## Rate-Limit Policy
+The counters use the **Fixed Window** algorithm. Each window lasts one minute.
 
-All windows use the **Fixed Window** approach with a one-minute window.
+| Type | Limit |
+|---|---:|
+| IP address | 20 requests/minute |
+| Normal user | 5 requests/minute |
+| Premium user | 10 requests/minute |
+| Admin | No user-level limit |
+| Login attempts | 6 failed attempts, followed by a 1-minute lockout |
 
-| Protection layer | Key | Current limit |
-|---|---|---:|
-| Global IP limiter | Client IP | 20 requests/minute |
-| Normal user | MongoDB user ID | 5 requests/minute |
-| Premium user | MongoDB user ID | 10 requests/minute |
-| Admin user | MongoDB user ID | No user-level limit |
-| Login protection | Client IP + normalized email | 6 failed attempts, then a 1-minute lockout |
+Admin accounts skip the user-level limit, but requests from their IP are still counted by the global IP limiter.
 
-**Assignment configuration note:** The assignment brief specifies **20 requests/minute for Premium**. The repository currently contains a temporary **10 requests/minute** Premium setting used for demonstration. Change `Premium: 10` to `Premium: 20` in `src/middleware/userRateLimiter.js` before treating the implementation as aligned with the brief.
+**Note:** The Premium limit is currently set to 10 for the demo. The original requirement is 20 requests per minute, so change `Premium: 10` to `Premium: 20` in `src/middleware/userRateLimiter.js` if you are submitting against that requirement.
 
-### Fixed Window Algorithm
+### How the fixed window works
 
-Each counter stores a request count and the start time of its current window.
+The first request starts the window and sets the counter to one. Each allowed request increases the counter. Once the limit is reached, further requests receive a 429 response. After one minute, the counter starts again.
 
-1. The first request creates a counter with count `1`.
-2. If one minute has elapsed, the counter resets to `1`.
-3. If the limit has already been reached, the middleware returns HTTP `429`.
-4. Otherwise, the request is allowed and the counter increments.
-
-## Project Structure
+## Project structure
 
 ```text
 api-rate-limiter/
@@ -105,119 +95,60 @@ api-rate-limiter/
 └── README.md
 ```
 
-## Getting Started
+## Run locally
 
-### Prerequisites
+You will need Node.js, npm and a MongoDB connection string.
 
-- Node.js 20 or later
-- npm
-- MongoDB connection string (local MongoDB or MongoDB Atlas)
-
-### 1. Clone the repository
+1. Clone the repository and install the packages:
 
 ```bash
 git clone https://github.com/abirmondal7864/api-rate-limiter.git
 cd api-rate-limiter
-```
-
-### 2. Install dependencies
-
-```bash
 npm install
 ```
 
-### 3. Configure environment variables
-
-Create a `.env` file in the project root using `.env.example` as a template.
+2. Create a `.env` file in the project root. Use `.env.example` as a reference:
 
 ```env
 PORT=5000
 MONGO_URI=your_mongodb_connection_string
-JWT_SECRET=replace_with_a_long_random_secret
+JWT_SECRET=your_long_random_secret
 JWT_EXPIRES_IN=7d
 ```
 
-Never commit your real `.env` file or expose database credentials or JWT secrets.
-
-### 4. Start the server
-
-Development:
+3. Start the server:
 
 ```bash
 npm run dev
 ```
 
-Production-style:
+The server runs at `http://localhost:5000`. Open `GET /health` to check that it is running.
 
-```bash
-npm start
-```
+Do not commit your actual `.env` file or share your database credentials and JWT secret.
 
-The API starts at `http://localhost:5000`. Check `GET /health` to confirm that the server is running.
+## API routes
 
-## API Endpoints
+| Method | Route | What it does |
+|---|---|---|
+| GET | `/health` | Health check |
+| POST | `/api/auth/register` | Creates a Normal user |
+| POST | `/api/auth/login` | Logs in and returns a JWT |
+| GET | `/api/auth/me` | Returns the logged-in user's details |
+| GET | `/api/v1/data` | Protected example endpoint |
+| POST | `/api/v1/action` | Protected example action |
 
-| Method | Endpoint | Authentication | Purpose |
-|---|---|---|---|
-| GET | `/health` | No | Health check; subject to IP limit |
-| POST | `/api/auth/register` | No | Register a Normal user |
-| POST | `/api/auth/login` | No | Login and receive a JWT |
-| GET | `/api/auth/me` | Bearer token | Get the authenticated user's profile |
-| GET | `/api/v1/data` | Bearer token | Example protected, user-limited endpoint |
-| POST | `/api/v1/action` | Bearer token | Example protected, user-limited endpoint |
+The `/api/v1` routes require an `Authorization: Bearer <token>` header. Public registration always creates a Normal account; users cannot assign themselves Premium or Admin roles.
 
-### Example request bodies
+## Try it with Postman
 
-Register:
+Import `postman/API-Rate-Limiter.postman_collection.json` into Postman. The collection has login requests for the four demo accounts, a health check for the IP limit, and protected requests for each role.
 
-```json
-{
-  "name": "Abir",
-  "email": "abir@example.com",
-  "password": "your_password"
-}
-```
+To check the behaviour, repeat a request until it returns 429. Use separate accounts to see that user counters are independent. The Admin account should pass the user-level check, while still being subject to the IP limit.
 
-Login:
+## A few limitations
 
-```json
-{
-  "email": "abir@example.com",
-  "password": "your_password"
-}
-```
+The counters are held in memory, so they are cleared when the server restarts. If the app runs in multiple Node.js processes or on multiple servers, each instance has its own counters. A shared store such as Redis would be needed for that setup.
 
-For protected endpoints, send the JWT in the request header:
+The fixed-window approach can also allow a burst of requests around the boundary between two windows. This is a deliberate trade-off for keeping the implementation simple.
 
-```http
-Authorization: Bearer <your_jwt>
-```
-
-Public registration always creates a **Normal** user. Premium and Admin roles must be assigned through a trusted administrative/database process; clients cannot choose their own role during registration.
-
-## Postman Testing
-
-Import the collection at `postman/API-Rate-Limiter.postman_collection.json` into Postman.
-
-Recommended verification scenarios:
-
-- Send requests from one IP until the global IP limit is reached; verify HTTP `429`.
-- Authenticate as separate Normal users and verify their counters are independent.
-- Verify the Premium user's higher quota.
-- Verify Admin bypasses the user quota but is still subject to the IP quota.
-- Submit incorrect credentials repeatedly and verify the temporary login lockout.
-- Wait for the relevant one-minute window or lockout to expire and verify requests are accepted again.
-
-Use your own local test accounts and credentials. Do not commit tokens, passwords, or exported Postman environments containing secrets.
-
-## Important Implementation Notes
-
-- **In-memory state:** `Map` counters are stored in the Node.js process. They reset when the server restarts.
-- **Multiple instances:** separate application instances do not share counters. A production multi-instance deployment would need a shared store such as Redis; this project intentionally uses in-memory Maps for the assignment.
-- **Fixed-window boundary:** a client may make a burst near the end of one window and another burst immediately after the next window begins.
-- **Login key:** failed attempts are tracked per IP and normalized email combination.
-- **Proxy configuration:** `trust proxy` is enabled for one reverse-proxy hop in `src/app.js`. Adjust it to match the actual trusted proxy topology before deployment.
-
-## Scope
-
-This project demonstrates custom rate-limiting middleware and authentication flows for learning and assignment purposes. The in-memory approach is not intended as a complete distributed production rate-limiting solution.
+In `src/app.js`, Express trusts one proxy hop so that `req.ip` can work behind a reverse proxy. That setting should match the actual deployment setup.
